@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>HireAI — Interview Scheduler</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+/* ─── TOKENS ─────────────────────────────────────────────── */
+:root{
+  --blue:#1847ED;--blue-lt:#E8EFFE;--blue-mid:#4F72F5;
+  --green:#0DAF72;--green-lt:#E4F9F1;
+  --amber:#E9820C;--amber-lt:#FEF3E2;
+  --red:#E03434;--red-lt:#FDEAEA;
+  --purple:#6C3FEE;--purple-lt:#F0EBFF;
+  --ink:#0F1117;--ink-2:#3A3D4A;--ink-3:#6B6F80;--ink-4:#9DA1B0;
+  --surface:#FFFFFF;--surface-2:#F5F6FA;--surface-3:#ECEEF5;
+  --border:#E2E4EE;--border-2:#CBD0E0;
+  --font:'DM Sans',sans-serif;--mono:'DM Mono',monospace;
+  --r4:4px;--r8:8px;--r12:12px;--r16:16px;--r24:24px;
+  --sh:0 1px 3px rgba(15,17,23,.06),0 4px 16px rgba(15,17,23,.04);
+  --sh-md:0 2px 8px rgba(15,17,23,.08),0 8px 32px rgba(15,17,23,.06);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:14px;-webkit-font-smoothing:antialiased}
+body{font-family:var(--font);background:var(--surface-2);color:var(--ink);min-height:100vh}
+
+/* ─── VIEW SWITCHER ───────────────────────────────────────── */
+.view-bar{
+  position:sticky;top:0;z-index:100;
+  background:rgba(255,255,255,.92);backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 24px;height:56px;
+}
+.view-bar-brand{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.brand-icon{
+  width:32px;height:32px;border-radius:var(--r8);
+  background:var(--blue);display:flex;align-items:center;justify-content:center;
+}
+.brand-icon svg{width:18px;height:18px}
+.brand-name{font-size:16px;font-weight:700;color:var(--ink);letter-spacing:-.4px}
+.view-tabs{
+  display:flex;gap:2px;background:var(--surface-3);border-radius:var(--r8);padding:3px;
+  overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none;
+}
+.view-tabs::-webkit-scrollbar{display:none}
+.view-tab{
+  padding:6px 14px;border-radius:6px;font-size:13px;font-weight:500;
+  color:var(--ink-3);cursor:pointer;border:none;background:none;
+  transition:all .15s;white-space:nowrap;
+}
+.view-tab.active{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.view-tab:hover:not(.active){color:var(--ink-2);background:rgba(255,255,255,.4)}
+.view-meta{font-size:12px;color:var(--ink-4);white-space:nowrap;flex-shrink:0}
+
+/* ─── VIEW PANELS ─────────────────────────────────────────── */
+.view{display:none}
+.view.active{display:block}
+
+/* ─── SHARED LAYOUT ───────────────────────────────────────── */
+.page-wrap{max-width:1140px;margin:0 auto;padding:28px 24px}
+.page-header{margin-bottom:24px;display:flex;flex-direction:column;gap:4px}
+.page-title{font-size:24px;font-weight:700;color:var(--ink);letter-spacing:-.6px}
+.page-sub{font-size:13px;color:var(--ink-3)}
+.two-col, .three-col{display:grid;gap:24px;align-items:start}
+.two-col{grid-template-columns:1fr 360px}
+.three-col{grid-template-columns:280px 1fr 320px}
+.col-stack{display:flex;flex-direction:column;gap:24px}
+
+/* ─── CARD ────────────────────────────────────────────────── */
+.card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r16);padding:20px;
+}
+.card-sm{border-radius:var(--r12);padding:16px}
+.card-title{font-size:13px;font-weight:600;color:var(--ink);letter-spacing:-.1px}
+.card-sub{font-size:11px;color:var(--ink-4);margin-top:1px}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.divider{height:1px;background:var(--border);margin:14px 0}
+
+/* ─── BADGE / CHIP ────────────────────────────────────────── */
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:500;padding:3px 9px;border-radius:20px}
+.badge-blue{background:var(--blue-lt);color:var(--blue)}
+.badge-green{background:var(--green-lt);color:#067A4F}
+.badge-amber{background:var(--amber-lt);color:#9A5600}
+.badge-red{background:var(--red-lt);color:#A82020}
+.badge-purple{background:var(--purple-lt);color:#4A28B0}
+.badge-gray{background:var(--surface-3);color:var(--ink-3)}
+.chip{font-size:11px;padding:3px 10px;border-radius:var(--r4);background:var(--surface-3);color:var(--ink-2);border:1px solid var(--border)}
+
+/* ─── AVATAR ─────────────────────────────────────────────── */
+.av{border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;flex-shrink:0}
+.av-lg{width:52px;height:52px;font-size:16px}
+.av-md{width:36px;height:36px;font-size:12px}
+.av-sm{width:28px;height:28px;font-size:10px}
+.av-blue{background:#C8D5FD;color:var(--blue)}
+.av-green{background:#B8F0D8;color:#067A4F}
+.av-purple{background:#DDD4FC;color:var(--purple)}
+.av-amber{background:#FDDFB0;color:#8A4E00}
+.av-coral{background:#FDD0C4;color:#B03A20}
+
+/* ─── STAT CARDS ─────────────────────────────────────────── */
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r12);padding:16px}
+.stat-label{font-size:11px;color:var(--ink-4);margin-bottom:6px;font-weight:500;letter-spacing:.02em;text-transform:uppercase}
+.stat-val{font-size:26px;font-weight:600;color:var(--ink);letter-spacing:-.6px}
+.stat-change{font-size:11px;margin-top:4px}
+.stat-up{color:var(--green)}
+.stat-dn{color:var(--red)}
+
+/* ─── BUTTON ─────────────────────────────────────────────── */
+.btn{
+  display:inline-flex;align-items:center;gap:6px;padding:8px 16px;
+  border-radius:var(--r8);font-size:13px;font-weight:500;cursor:pointer;
+  border:1px solid var(--border-2);background:var(--surface);color:var(--ink-2);
+  transition:background .12s,border-color .12s,transform .1s;font-family:var(--font);
+}
+.btn:hover{background:var(--surface-2);border-color:var(--border-2)}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+.btn-primary:hover{background:#1340D4;border-color:#1340D4}
+.btn-sm{padding:5px 12px;font-size:12px}
+.btn-ghost{border-color:transparent;background:transparent;color:var(--ink-3)}
+.btn-ghost:hover{background:var(--surface-3);border-color:transparent}
+
+/* ─── PROGRESS BAR ───────────────────────────────────────── */
+.prog-track{height:6px;background:var(--surface-3);border-radius:3px;overflow:hidden}
+.prog-fill{height:100%;border-radius:3px;transition:width .4s}
+
+/* ─── PIPELINE STEPPER ───────────────────────────────────── */
+.pipeline{display:flex;align-items:flex-start;gap:0;padding:8px 0 12px;overflow-x:auto;scrollbar-width:none}
+.pipeline::-webkit-scrollbar{display:none}
+.pip-step{flex:1;min-width:64px;display:flex;flex-direction:column;align-items:center;gap:8px;position:relative}
+.pip-step::after{content:'';position:absolute;top:14px;left:calc(50% + 16px);right:calc(-50% + 16px);height:2px;background:var(--border)}
+.pip-step:last-child::after{display:none}
+.pip-step.done::after{background:var(--blue)}
+.pip-dot{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;z-index:1;transition:all .2s}
+.pip-dot-done{background:var(--blue);color:#fff}
+.pip-dot-active{background:var(--surface);color:var(--blue);border:2px solid var(--blue);box-shadow:0 0 0 4px var(--blue-lt)}
+.pip-dot-todo{background:var(--surface-3);color:var(--ink-4);border:2px solid var(--border)}
+.pip-label{font-size:11px;color:var(--ink-4);text-align:center;line-height:1.3;max-width:70px;font-weight:500}
+.pip-label-active{color:var(--blue);font-weight:600}
+
+/* ─── CANDIDATE ROWS ─────────────────────────────────────── */
+.cand-list{display:flex;flex-direction:column;gap:8px}
+.cand-row{
+  display:flex;align-items:center;gap:12px;padding:12px 14px;
+  border-radius:var(--r12);border:1px solid var(--border);background:var(--surface);
+  cursor:pointer;transition:border-color .15s,box-shadow .15s;
+}
+.cand-row:hover{border-color:var(--blue-mid);box-shadow:var(--sh)}
+.cand-row.active{border-color:var(--blue);background:#FAFBFF}
+.cand-name{font-size:13px;font-weight:600;color:var(--ink)}
+.cand-role{font-size:11px;color:var(--ink-3);margin-top:1px}
+
+/* ─── DETAIL PANE ─────────────────────────────────────────── */
+.detail-pane{background:var(--surface);border:1px solid var(--border);border-radius:var(--r16);overflow:hidden}
+.detail-hero{background:linear-gradient(135deg,#F0EBFF 0%,#E8EFFE 100%);padding:24px;border-bottom:1px solid var(--border)}
+.detail-body{padding:20px}
+
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.info-cell .lbl{font-size:11px;color:var(--ink-4);margin-bottom:3px;font-weight:500}
+.info-cell .val{font-size:13px;font-weight:500;color:var(--ink)}
+
+/* ─── ACTIVITY FEED ──────────────────────────────────────── */
+.activity{display:flex;flex-direction:column;gap:0}
+.act-item{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
+.act-item:last-child{border-bottom:none}
+.act-dot-col{display:flex;flex-direction:column;align-items:center;padding-top:2px}
+.act-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.act-line{width:1px;flex:1;min-height:10px;background:var(--border);margin-top:4px}
+.act-title{font-size:12px;font-weight:500;color:var(--ink)}
+.act-sub{font-size:11px;color:var(--ink-4);margin-top:1px}
+.act-time{font-size:10px;color:var(--ink-4);white-space:nowrap;margin-left:auto;padding-top:2px}
+
+/* ─── SLOT CARDS ─────────────────────────────────────────── */
+.slot-card{
+  padding:12px 14px;border-radius:var(--r8);border:1px solid var(--border);
+  cursor:pointer;transition:border-color .15s,background .15s;
+  display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;
+}
+.slot-card:hover{border-color:var(--blue-mid);background:#FAFBFF}
+.slot-card.sel{border-color:var(--blue);background:var(--blue-lt)}
+.slot-time{font-size:13px;font-weight:600;color:var(--ink)}
+.slot-meta{font-size:11px;color:var(--ink-3);margin-top:2px}
+.slot-rec{font-size:10px;font-weight:500;padding:2px 8px;border-radius:10px;background:var(--green-lt);color:#067A4F}
+.radio{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--border-2);flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:border-color .15s,background .15s}
+.radio.on{background:var(--blue);border-color:var(--blue)}
+.radio-dot{width:6px;height:6px;border-radius:50%;background:#fff}
+
+/* ─── AI CHAT ─────────────────────────────────────────────── */
+.chat-wrap{display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto;padding:2px}
+.msg{padding:9px 12px;border-radius:var(--r8);font-size:12px;line-height:1.6;max-width:88%}
+.msg-ai{background:var(--surface-2);color:var(--ink);border:1px solid var(--border)}
+.msg-user{background:var(--blue);color:#fff;margin-left:auto}
+.ai-indicator{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.ai-pulse{width:7px;height:7px;border-radius:50%;background:var(--blue);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* ─── MINI CALENDAR ──────────────────────────────────────── */
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:8px}
+.cal-day-hdr{font-size:10px;color:var(--ink-4);text-align:center;padding:3px 0;font-weight:500}
+.cal-day{
+  width:28px;height:28px;border-radius:6px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;color:var(--ink-3);cursor:pointer;margin:0 auto;
+  transition:background .12s;
+}
+.cal-day:hover{background:var(--surface-3)}
+.cal-day.today{background:var(--blue);color:#fff;font-weight:600}
+.cal-day.has-ev{background:var(--blue-lt);color:var(--blue);font-weight:500}
+.cal-day.dim{opacity:.3}
+
+/* ─── PANEL MEMBERS ──────────────────────────────────────── */
+.panel-member{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)}
+.panel-member:last-child{border-bottom:none}
+
+/* ─── INTERVIEW BRIEF ─────────────────────────────────────── */
+.q-item{padding:10px 14px;border-radius:var(--r8);border:1px solid var(--border);margin-bottom:8px}
+.q-tag{font-size:10px;font-weight:500;padding:2px 7px;border-radius:10px;margin-bottom:6px;display:inline-block}
+.q-text{font-size:12px;color:var(--ink-2);line-height:1.6}
+
+/* ─── SCORECARD ──────────────────────────────────────────── */
+.score-row{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--border)}
+.score-row:last-child{border-bottom:none}
+.score-label{font-size:12px;color:var(--ink-2);flex:1}
+.score-dots{display:flex;gap:4px}
+.score-dot{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--border);cursor:pointer;transition:background .12s,border-color .12s}
+.score-dot.filled{background:var(--blue);border-color:var(--blue)}
+
+/* ─── CANDIDATE VIEW ──────────────────────────────────────── */
+.cand-page{max-width:720px;margin:0 auto;padding:40px 24px}
+.hero-card{background:var(--surface);border-radius:var(--r24);border:1px solid var(--border);overflow:hidden;margin-bottom:24px}
+.hero-banner{height:80px;background:linear-gradient(120deg,#1847ED 0%,#6C3FEE 100%)}
+.hero-body{padding:0 28px 24px;margin-top:-26px}
+.hero-av{width:56px;height:56px;border-radius:50%;background:#C8D5FD;color:var(--blue);font-size:18px;font-weight:700;display:flex;align-items:center;justify-content:center;border:3px solid var(--surface);margin-bottom:10px}
+.hero-name{font-size:20px;font-weight:700;color:var(--ink);letter-spacing:-.4px}
+.hero-role{font-size:13px;color:var(--ink-3);margin-top:2px}
+
+.company-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r16);padding:24px;margin-bottom:16px}
+.company-logo{width:40px;height:40px;border-radius:var(--r8);background:var(--blue);display:flex;align-items:center;justify-content:center}
+
+.slot-sel-card{padding:14px 16px;border-radius:var(--r12);border:1.5px solid var(--border);cursor:pointer;transition:border-color .15s,background .15s;margin-bottom:10px}
+.slot-sel-card:hover{border-color:var(--blue-mid)}
+.slot-sel-card.chosen{border-color:var(--blue);background:var(--blue-lt)}
+.slot-sel-date{font-size:15px;font-weight:600;color:var(--ink)}
+.slot-sel-time{font-size:12px;color:var(--ink-3);margin-top:2px}
+.slot-sel-badge{font-size:11px;font-weight:500;padding:3px 9px;border-radius:20px;background:var(--green-lt);color:#067A4F;margin-top:6px;display:inline-block}
+
+.confirm-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--r16);padding:32px;text-align:center;display:none}
+.confirm-wrap.show{display:block}
+.check-ring{width:64px;height:64px;border-radius:50%;background:var(--green-lt);display:flex;align-items:center;justify-content:center;margin:0 auto 16px}
+
+.prep-item{display:flex;gap:12px;padding:12px;border-radius:var(--r8);border:1px solid var(--border);margin-bottom:10px;background:var(--surface)}
+.prep-icon{width:32px;height:32px;border-radius:var(--r8);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:16px}
+
+/* ─── NOTIFICATIONS ──────────────────────────────────────── */
+.notif{
+  position:fixed;bottom:24px;right:24px;
+  background:var(--ink);color:#fff;border-radius:var(--r12);
+  padding:12px 18px;font-size:13px;font-weight:500;
+  display:flex;align-items:center;gap:10px;
+  transform:translateY(80px);opacity:0;
+  transition:transform .3s cubic-bezier(.34,1.56,.64,1),opacity .3s;
+  z-index:999;pointer-events:none;max-width:320px;
+}
+.notif.show{transform:translateY(0);opacity:1}
+.notif-dot{width:8px;height:8px;border-radius:50%;background:var(--green);flex-shrink:0}
+
+/* ─── ANIMATIONS ─────────────────────────────────────────── */
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.fade-up{animation:fadeUp .25s ease both}
+
+/* ─── RESPONSIVE ─────────────────────────────────────────── */
+@media(max-width:1024px){
+  .three-col{grid-template-columns:1fr 1fr}
+  .three-col > :first-child{grid-column:span 2}
+}
+@media(max-width:900px){
+  .three-col, .two-col{grid-template-columns:1fr}
+  .three-col > :first-child{grid-column:auto}
+  .stat-grid{grid-template-columns:repeat(2,1fr)}
+  .view-meta{display:none}
+}
+@media(max-width:640px){
+  .page-wrap,.cand-page{padding:20px 16px}
+  .view-bar{padding:0 16px}
+  .detail-hero{padding:20px}
+  .detail-hero > div{flex-direction:column;align-items:center;text-align:center}
+  .detail-hero .btn-primary, .detail-hero .btn-sm{width:100%}
+  .detail-hero div[style*="align-items:flex-end"]{align-items:center !important;width:100%}
+  
+  .info-grid{grid-template-columns:1fr}
+  .stat-grid{grid-template-columns:1fr}
+  
+  .hero-body{text-align:center}
+  .hero-av{margin:0 auto 10px}
+  
+  .page-title{font-size:20px}
+  .card{padding:16px}
+}
+@media(max-width:480px){
+  .view-tabs{width:100%;justify-content:flex-start}
+  .brand-name{display:none}
+  .pip-step{min-width:70px}
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════════
+     TOPBAR
+════════════════════════════════════════════════════════════ -->
+<div class="view-bar">
+  <div class="view-bar-brand">
+    <div class="brand-icon">
+      <svg viewBox="0 0 16 16" fill="none"><path d="M8 2L13 5.5V11L8 14L3 11V5.5L8 2Z" fill="white" opacity=".9"/><circle cx="8" cy="8" r="2.5" fill="#1847ED"/></svg>
+    </div>
+    <span class="brand-name">HireAI</span>
+  </div>
+  <div class="view-tabs">
+    <button class="view-tab active" onclick="switchView('hr-dashboard')">HR Dashboard</button>
+    <button class="view-tab" onclick="switchView('hr-candidate')">Candidate Detail</button>
+    <button class="view-tab" onclick="switchView('hr-schedule')">Schedule Interview</button>
+    <button class="view-tab" onclick="switchView('candidate-view')">Candidate View</button>
+    <button class="view-tab" onclick="switchView('brief-view')">Interview Brief</button>
+  </div>
+  <div class="view-meta">Priya Kapoor · Sr. Frontend Engineer</div>
+</div>
+
+<div id="notif" class="notif"><div class="notif-dot"></div><span id="notif-msg">Done!</span></div>
+
+
+<!-- ═══════════════════════════════════════════════════════════
+     VIEW 1: HR DASHBOARD
+════════════════════════════════════════════════════════════ -->
+<div id="hr-dashboard" class="view active">
+<div class="page-wrap">
+  <div class="page-header">
+    <div class="page-title">Interview Scheduler</div>
+    <div class="page-sub">AI-powered scheduling · 4 interviews pending confirmation</div>
+  </div>
+
+  <div class="stat-grid">
+    <div class="stat-card"><div class="stat-label">Scheduled this week</div><div class="stat-val">18</div><div class="stat-change stat-up">↑ 4 from last week</div></div>
+    <div class="stat-card"><div class="stat-label">Pending confirmation</div><div class="stat-val">6</div><div class="stat-change stat-dn">2 expiring today</div></div>
+    <div class="stat-card"><div class="stat-label">Avg scheduling time</div><div class="stat-val">4m</div><div class="stat-change stat-up">AI saved 38 min</div></div>
+    <div class="stat-card"><div class="stat-label">Completion rate</div><div class="stat-val">91%</div><div class="stat-change stat-up">↑ 3% this month</div></div>
+  </div>
+
+  <div class="three-col">
+    <!-- Candidates list -->
+    <div class="col-stack">
+      <div class="card card-sm">
+        <div class="card-header">
+          <div><div class="card-title">Active candidates</div><div class="card-sub">Click to view details</div></div>
+          <button class="btn btn-sm btn-primary" onclick="switchView('hr-schedule')">+ Schedule</button>
+        </div>
+        <div class="cand-list">
+          <div class="cand-row active" onclick="switchView('hr-candidate')">
+            <div class="av av-md av-blue">PK</div>
+            <div style="flex:1;min-width:0">
+              <div class="cand-name">Priya Kapoor</div>
+              <div class="cand-role">Sr. Frontend Engineer</div>
+            </div>
+            <span class="badge badge-amber">Round 2</span>
+          </div>
+          <div class="cand-row" onclick="switchView('hr-candidate')">
+            <div class="av av-md av-green">AM</div>
+            <div style="flex:1;min-width:0">
+              <div class="cand-name">Arjun Menon</div>
+              <div class="cand-role">Backend Engineer</div>
+            </div>
+            <span class="badge badge-green">Confirmed</span>
+          </div>
+          <div class="cand-row" onclick="switchView('hr-candidate')">
+            <div class="av av-md av-purple">SR</div>
+            <div style="flex:1;min-width:0">
+              <div class="cand-name">Sneha Rao</div>
+              <div class="cand-role">Product Designer</div>
+            </div>
+            <span class="badge badge-blue">Scheduled</span>
+          </div>
+          <div class="cand-row" onclick="switchView('hr-candidate')">
+            <div class="av av-md av-amber">VN</div>
+            <div style="flex:1;min-width:0">
+              <div class="cand-name">Vikas Nair</div>
+              <div class="cand-role">Data Scientist</div>
+            </div>
+            <span class="badge badge-gray">Awaiting</span>
+          </div>
+          <div class="cand-row" onclick="switchView('hr-candidate')">
+            <div class="av av-md av-coral">RT</div>
+            <div style="flex:1;min-width:0">
+              <div class="cand-name">Riya Thomas</div>
+              <div class="cand-role">iOS Engineer</div>
+            </div>
+            <span class="badge badge-purple">HR Round</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Middle: Pipeline + AI agent -->
+    <div class="col-stack">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Priya Kapoor — scheduling progress</div>
+          <span class="badge badge-amber">Round 2 · Active</span>
+        </div>
+        <div class="pipeline">
+          <div class="pip-step done">
+            <div class="pip-dot pip-dot-done">✓</div>
+            <div class="pip-label">JD parsed</div>
+          </div>
+          <div class="pip-step done">
+            <div class="pip-dot pip-dot-done">✓</div>
+            <div class="pip-label">Panel matched</div>
+          </div>
+          <div class="pip-step done">
+            <div class="pip-dot pip-dot-active">3</div>
+            <div class="pip-label pip-label-active">Slots sent</div>
+          </div>
+          <div class="pip-step">
+            <div class="pip-dot pip-dot-todo">4</div>
+            <div class="pip-label">Confirmed</div>
+          </div>
+          <div class="pip-step">
+            <div class="pip-dot pip-dot-todo">5</div>
+            <div class="pip-label">Brief sent</div>
+          </div>
+          <div class="pip-step">
+            <div class="pip-dot pip-dot-todo">6</div>
+            <div class="pip-label">Reminder</div>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <!-- AI Chat -->
+        <div class="ai-indicator">
+          <div class="ai-pulse"></div>
+          <span style="font-size:12px;font-weight:600;color:var(--blue)">AI Scheduling Agent</span>
+        </div>
+        <div class="chat-wrap" id="chat-msgs">
+          <div class="msg msg-ai">Hi Rohit! I've found 3 slots for Priya's Round 2 with the panel. Want me to send the invite?</div>
+          <div class="msg msg-user">Yes, send top 2 options</div>
+          <div class="msg msg-ai">Done! Sent Thu 17 Apr 11am &amp; Fri 18 Apr 3pm. I'll auto-confirm once she responds and block calendars.</div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <input id="chat-in" placeholder="Ask the agent…" style="flex:1;padding:8px 12px;border-radius:var(--r8);border:1px solid var(--border);background:var(--surface-2);font-size:12px;font-family:var(--font);outline:none" onkeydown="if(event.key==='Enter')sendChat()"/>
+          <button class="btn btn-primary btn-sm" onclick="sendChat()">Send</button>
+        </div>
+      </div>
+
+      <!-- Upcoming interviews -->
+      <div class="card card-sm">
+        <div class="card-header"><div class="card-title">Upcoming interviews</div><button class="btn btn-ghost btn-sm">See all →</button></div>
+        <div class="activity">
+          <div class="act-item">
+            <div class="act-dot-col"><div class="act-dot" style="background:var(--blue)"></div><div class="act-line"></div></div>
+            <div style="flex:1">
+              <div class="act-title">Priya Kapoor — Frontend Round 2</div>
+              <div class="act-sub">Aditya Kumar · Neha Mathur · Google Meet</div>
+            </div>
+            <div class="act-time">Thu 17<br/>11:00 AM</div>
+          </div>
+          <div class="act-item">
+            <div class="act-dot-col"><div class="act-dot" style="background:var(--green)"></div><div class="act-line"></div></div>
+            <div style="flex:1">
+              <div class="act-title">Arjun Menon — Backend Round 1</div>
+              <div class="act-sub">Kiran Patel · Google Meet</div>
+            </div>
+            <div class="act-time">Thu 17<br/>3:00 PM</div>
+          </div>
+          <div class="act-item">
+            <div class="act-dot-col"><div class="act-dot" style="background:var(--purple)"></div></div>
+            <div style="flex:1">
+              <div class="act-title">Sneha Rao — HR Round</div>
+              <div class="act-sub">Rohit Sharma · Zoom</div>
+            </div>
+            <div class="act-time">Fri 18<br/>10:30 AM</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Calendar + nudges -->
+    <div class="col-stack">
+      <div class="card card-sm">
+        <div class="card-header">
+          <div class="card-title">April 2026</div>
+          <div style="display:flex;gap:2px"><button class="btn btn-ghost btn-sm">‹</button><button class="btn btn-ghost btn-sm">›</button></div>
+        </div>
+        <div class="cal-grid">
+          <div class="cal-day-hdr">Mo</div><div class="cal-day-hdr">Tu</div><div class="cal-day-hdr">We</div><div class="cal-day-hdr">Th</div><div class="cal-day-hdr">Fr</div><div class="cal-day-hdr">Sa</div><div class="cal-day-hdr">Su</div>
+          <div class="cal-day dim">31</div>
+          <div class="cal-day today">14</div>
+          <div class="cal-day">15</div>
+          <div class="cal-day has-ev">16</div>
+          <div class="cal-day has-ev">17</div>
+          <div class="cal-day has-ev">18</div>
+          <div class="cal-day">19</div>
+          <div class="cal-day">20</div>
+          <div class="cal-day has-ev">21</div>
+          <div class="cal-day">22</div>
+          <div class="cal-day has-ev">23</div>
+          <div class="cal-day">24</div>
+          <div class="cal-day">25</div>
+          <div class="cal-day">26</div>
+          <div class="cal-day">27</div>
+          <div class="cal-day">28</div>
+          <div class="cal-day">29</div>
+          <div class="cal-day">30</div>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:10px;font-size:11px;color:var(--ink-4);align-items:center">
+          <div style="width:10px;height:10px;border-radius:2px;background:var(--blue-lt)"></div> Has interview
+          <div style="width:10px;height:10px;border-radius:2px;background:var(--blue);margin-left:8px"></div> Today
+        </div>
+      </div>
+
+      <div class="card card-sm">
+        <div class="card-header"><div class="card-title">Pending nudges</div><span class="badge badge-amber">2 expiring</span></div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div style="padding:10px 12px;border-radius:var(--r8);border:1px solid #FDDFB0;background:var(--amber-lt)">
+            <div style="font-size:12px;font-weight:600;color:#6B3A00">Priya Kapoor</div>
+            <div style="font-size:11px;color:#9A5600;margin-top:2px">No response · 1st nudge sent 12 Apr</div>
+            <div style="display:flex;gap:6px;margin-top:8px">
+              <button class="btn btn-sm" onclick="showNotif('Nudge sent to Priya!')" style="font-size:11px;padding:4px 10px">Send nudge</button>
+              <button class="btn btn-sm" onclick="showNotif('Slot extended by 24h')" style="font-size:11px;padding:4px 10px">Extend 24h</button>
+            </div>
+          </div>
+          <div style="padding:10px 12px;border-radius:var(--r8);border:1px solid var(--border);background:var(--surface-2)">
+            <div style="font-size:12px;font-weight:600;color:var(--ink)">Vikas Nair</div>
+            <div style="font-size:11px;color:var(--ink-3);margin-top:2px">Awaiting round assignment</div>
+            <button class="btn btn-sm" onclick="switchView('hr-schedule');showNotif('Opening scheduler for Vikas')" style="margin-top:8px;font-size:11px;padding:4px 10px">Schedule now</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════
+     VIEW 2: HR CANDIDATE DETAIL
+════════════════════════════════════════════════════════════ -->
+<div id="hr-candidate" class="view">
+<div class="page-wrap">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px">
+    <button class="btn btn-ghost btn-sm" onclick="switchView('hr-dashboard')">← Dashboard</button>
+    <span style="color:var(--border-2)">|</span>
+    <span style="font-size:13px;color:var(--ink-3)">Priya Kapoor</span>
+  </div>
+
+  <div class="two-col">
+    <!-- Left: Detail pane -->
+    <div class="col-stack">
+      <div class="detail-pane">
+        <div class="detail-hero">
+          <div style="display:flex;align-items:flex-start;gap:16px">
+            <div class="av av-lg av-blue" style="flex-shrink:0">PK</div>
+            <div style="flex:1">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">
+                <span style="font-size:18px;font-weight:700;color:var(--ink)">Priya Kapoor</span>
+                <span class="badge badge-green">Active candidate</span>
+              </div>
+              <div style="font-size:13px;color:var(--ink-3)">Sr. Frontend Engineer · Applied 2 Apr 2026</div>
+              <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
+                <span class="chip">React</span><span class="chip">TypeScript</span><span class="chip">Next.js</span><span class="chip">GraphQL</span><span class="chip">Figma</span><span class="chip">Storybook</span>
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+              <button class="btn btn-primary btn-sm" onclick="switchView('hr-schedule')">Schedule R2 →</button>
+              <button class="btn btn-sm" onclick="showNotif('Email opened')">Send email</button>
+            </div>
+          </div>
+        </div>
+        <div class="detail-body">
+          <div class="info-grid" style="margin-bottom:16px">
+            <div class="info-cell"><div class="lbl">Email</div><div class="val" style="color:var(--blue)">priya.kapoor@gmail.com</div></div>
+            <div class="info-cell"><div class="lbl">Phone</div><div class="val">+91 98201 44312</div></div>
+            <div class="info-cell"><div class="lbl">Location</div><div class="val">Bengaluru, KA</div></div>
+            <div class="info-cell"><div class="lbl">Experience</div><div class="val">5 years</div></div>
+            <div class="info-cell"><div class="lbl">Current role</div><div class="val">SDE-II at Flipkart</div></div>
+            <div class="info-cell"><div class="lbl">Notice period</div><div class="val">30 days</div></div>
+            <div class="info-cell"><div class="lbl">Expected CTC</div><div class="val">₹28–32 LPA</div></div>
+            <div class="info-cell"><div class="lbl">Source</div><div class="val">LinkedIn referral</div></div>
+          </div>
+          <div class="divider"></div>
+          <!-- Round progress -->
+          <div style="margin-bottom:4px;display:flex;align-items:center;justify-content:space-between">
+            <span style="font-size:12px;font-weight:600;color:var(--ink)">Interview pipeline</span>
+            <span class="badge badge-amber">Round 2 pending</span>
+          </div>
+          <div style="margin-top:14px">
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--ink-4);margin-bottom:4px"><span>Progress</span><span>2 / 4 rounds</span></div>
+            <div class="prog-track"><div class="prog-fill" style="width:50%;background:var(--blue)"></div></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+            <div style="flex:1;min-width:100px;padding:10px;border-radius:var(--r8);background:var(--green-lt);border:1px solid #B8F0D8">
+              <div style="font-size:10px;font-weight:600;color:#067A4F">Round 1</div>
+              <div style="font-size:11px;color:#067A4F;margin-top:2px">Screening · Passed</div>
+            </div>
+            <div style="flex:1;min-width:100px;padding:10px;border-radius:var(--r8);background:var(--blue-lt);border:1px solid #B5CAF7">
+              <div style="font-size:10px;font-weight:600;color:var(--blue)">Round 2</div>
+              <div style="font-size:11px;color:var(--blue);margin-top:2px">Technical · Scheduling</div>
+            </div>
+            <div style="flex:1;min-width:100px;padding:10px;border-radius:var(--r8);background:var(--surface-2);border:1px solid var(--border)">
+              <div style="font-size:10px;font-weight:600;color:var(--ink-4)">Round 3</div>
+              <div style="font-size:11px;color:var(--ink-4);margin-top:2px">System Design</div>
+            </div>
+            <div style="flex:1;min-width:100px;padding:10px;border-radius:var(--r8);background:var(--surface-2);border:1px solid var(--border)">
+              <div style="font-size:10px;font-weight:600;color:var(--ink-4)">Round 4</div>
+              <div style="font-size:11px;color:var(--ink-4);margin-top:2px">HR & Culture Fit</div>
+            </div>
+          </div>
+          <div class="divider"></div>
+          <!-- Round 1 feedback -->
+          <div style="font-size:12px;font-weight:600;color:var(--ink);margin-bottom:10px">Round 1 feedback · Kiran Patel</div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div class="score-row"><div class="score-label">Problem solving</div><div class="score-dots" id="sc1"></div></div>
+            <div class="score-row"><div class="score-label">Communication</div><div class="score-dots" id="sc2"></div></div>
+            <div class="score-row"><div class="score-label">Technical depth</div><div class="score-dots" id="sc3"></div></div>
+            <div class="score-row"><div class="score-label">Culture fit</div><div class="score-dots" id="sc4"></div></div>
+          </div>
+          <div style="margin-top:12px;padding:10px 14px;border-radius:var(--r8);background:var(--surface-2);font-size:12px;color:var(--ink-2);line-height:1.6">
+            "Strong problem-solving instincts, very clear communicator. React knowledge is deep. Would like to test system design chops in Round 2." — Kiran Patel, 8 Apr 2026
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Activity + AI -->
+    <div class="col-stack">
+      <div class="card card-sm">
+        <div class="card-header"><div class="card-title">Activity timeline</div></div>
+        <div class="activity">
+          <div class="act-item">
+            <div class="act-dot-col"><div class="act-dot" style="background:var(--blue)"></div><div class="act-line"></div></div>
+            <div style="flex:1"><div class="act-title">Invite sent · 3 slots offered</div><div class="act-sub">Agent auto-sent via email</div></div>
+            <div class="act-time">14 Apr<br/>9:02 AM</div>
+          </div>
+          <div class="act-item">
+            <div class="act-dot-col"><div class="act-dot" style="background:var(--amber)"></div><div class="act-line"></div></div>
+            <div style="flex:1"><div class="act-title">Invite opened · no response yet</div><div class="act-sub">Nudge scheduled for 15 Apr</div></div>
+            <div class="act-time">14 Apr<br/>10:18 AM</div>
+          </div>
+          <div class="act-item">
+            <div class="act-dot-col"><div class="act-dot" style="background:var(--green)"></div><div class="act-line"></div></div>
+            <div style="flex:1"><div class="act-title">Round 1 completed · Passed</div><div class="act-sub">Score: 4.2 / 5 · Kiran Patel</div></div>
+            <div class="act-time">8 Apr<br/>3:00 PM</div>
+          </div>
+          <div class="act-item">
+            <div class="act-dot-col"><div class="act-dot" style="background:var(--green)"></div><div class="act-line"></div></div>
+            <div style="flex:1"><div class="act-title">Round 1 scheduled</div><div class="act-sub">Agent matched Kiran Patel in 3 min</div></div>
+            <div class="act-time">5 Apr<br/>11:30 AM</div>
+          </div>
+          <div class="act-item">
+            <div class="act-dot-col"><div class="act-dot" style="background:var(--purple)"></div></div>
+            <div style="flex:1"><div class="act-title">Application received</div><div class="act-sub">Via LinkedIn referral · Rohit Sharma</div></div>
+            <div class="act-time">2 Apr<br/>2:15 PM</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card card-sm">
+        <div class="ai-indicator"><div class="ai-pulse"></div><span style="font-size:12px;font-weight:600;color:var(--blue)">AI agent insight</span></div>
+        <div style="font-size:12px;color:var(--ink-2);line-height:1.7;background:var(--surface-2);padding:12px;border-radius:var(--r8);border-left:3px solid var(--blue)">
+          Priya has opened the invite email but hasn't confirmed yet. Based on similar candidates, a personal nudge (vs automated) increases confirmation by 34%. Recommend sending a short personalised note.
+        </div>
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <button class="btn btn-sm btn-primary" onclick="showNotif('Personal nudge sent to Priya!')">Send personal nudge</button>
+          <button class="btn btn-sm" onclick="showNotif('Slot extended by 24h')">Extend deadline</button>
+        </div>
+      </div>
+
+      <div class="card card-sm">
+        <div class="card-header"><div class="card-title">Panel for Round 2</div></div>
+        <div class="panel-member">
+          <div class="av av-sm av-blue">AK</div>
+          <div style="flex:1"><div style="font-size:12px;font-weight:500;color:var(--ink)">Aditya Kumar</div><div style="font-size:11px;color:var(--ink-3)">Staff Eng · Frontend</div></div>
+          <span class="badge badge-blue" style="font-size:10px">Lead</span>
+        </div>
+        <div class="panel-member">
+          <div class="av av-sm av-purple">NM</div>
+          <div style="flex:1"><div style="font-size:12px;font-weight:500;color:var(--ink)">Neha Mathur</div><div style="font-size:11px;color:var(--ink-3)">Sr. Eng · Growth</div></div>
+          <span class="badge badge-purple" style="font-size:10px">Shadow</span>
+        </div>
+        <div class="panel-member">
+          <div class="av av-sm av-green">RS</div>
+          <div style="flex:1"><div style="font-size:12px;font-weight:500;color:var(--ink)">Rohit Sharma</div><div style="font-size:11px;color:var(--ink-3)">HR Manager</div></div>
+          <span class="badge badge-gray" style="font-size:10px">Observer</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════
+     VIEW 3: HR SCHEDULE INTERVIEW
+════════════════════════════════════════════════════════════ -->
+<div id="hr-schedule" class="view">
+<div class="page-wrap" style="max-width:820px">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px">
+    <button class="btn btn-ghost btn-sm" onclick="switchView('hr-dashboard')">← Dashboard</button>
+    <span style="color:var(--border-2)">|</span>
+    <span style="font-size:13px;color:var(--ink-3)">Schedule interview · Priya Kapoor</span>
+  </div>
+
+  <!-- Stepper header -->
+  <div style="display:flex;align-items:flex-start;gap:0;margin-bottom:24px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r16);padding:20px" id="sched-pipeline">
+    <div class="pip-step done"><div class="pip-dot pip-dot-done">✓</div><div class="pip-label">Profile</div></div>
+    <div class="pip-step done"><div class="pip-dot pip-dot-done">✓</div><div class="pip-label">Round config</div></div>
+    <div class="pip-step done"><div class="pip-dot pip-dot-done">✓</div><div class="pip-label">Panel</div></div>
+    <div class="pip-step"><div class="pip-dot pip-dot-active">4</div><div class="pip-label pip-label-active">Select slot</div></div>
+    <div class="pip-step"><div class="pip-dot pip-dot-todo">5</div><div class="pip-label">Confirm</div></div>
+  </div>
+
+  <div class="two-col">
+    <div class="col-stack">
+      <!-- Round config summary -->
+      <div class="card card-sm">
+        <div class="card-header"><div class="card-title">Round 2 configuration</div><button class="btn btn-ghost btn-sm">Edit</button></div>
+        <div class="info-grid">
+          <div class="info-cell"><div class="lbl">Round type</div><div class="val">Technical · Live coding</div></div>
+          <div class="info-cell"><div class="lbl">Duration</div><div class="val">60 minutes</div></div>
+          <div class="info-cell"><div class="lbl">Format</div><div class="val">Google Meet</div></div>
+          <div class="info-cell"><div class="lbl">Focus</div><div class="val">DSA + React arch</div></div>
+        </div>
+      </div>
+
+      <!-- Slot picker -->
+      <div class="card card-sm">
+        <div class="card-header">
+          <div><div class="card-title">Available slots</div><div class="card-sub">Common overlap across Priya + panel · IST</div></div>
+        </div>
+        <div class="slot-card sel" id="s0" onclick="selectSched(0)">
+          <div>
+            <div class="slot-time">Thu 17 Apr · 11:00 – 12:00 PM</div>
+            <div class="slot-meta">All panelists free · Priya's preferred window</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span class="slot-rec">Recommended</span>
+            <div class="radio on" id="r0"><div class="radio-dot"></div></div>
+          </div>
+        </div>
+        <div class="slot-card" id="s1" onclick="selectSched(1)">
+          <div>
+            <div class="slot-time">Fri 18 Apr · 3:00 – 4:00 PM</div>
+            <div class="slot-meta">All panelists free · Afternoon slot</div>
+          </div>
+          <div class="radio" id="r1"></div>
+        </div>
+        <div class="slot-card" id="s2" onclick="selectSched(2)">
+          <div>
+            <div class="slot-time">Mon 21 Apr · 10:00 – 11:00 AM</div>
+            <div class="slot-meta">Aditya joining remotely · Bengaluru</div>
+          </div>
+          <div class="radio" id="r2"></div>
+        </div>
+        <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:4px" onclick="confirmSched()">Send invite to Priya →</button>
+      </div>
+    </div>
+
+    <!-- Right: Preview -->
+    <div class="col-stack">
+      <div class="card card-sm">
+        <div class="card-header"><div class="card-title">Invite preview</div><span class="badge badge-blue" style="font-size:10px">Auto-generated</span></div>
+        <div style="background:var(--surface-2);border-radius:var(--r8);padding:14px;font-size:12px;line-height:1.7;color:var(--ink-2)">
+          <div style="font-size:10px;color:var(--ink-4);margin-bottom:8px">To: priya.kapoor@gmail.com &nbsp;|&nbsp; From: noreply@hireai.com</div>
+          <div style="font-size:11px;font-weight:600;color:var(--ink);margin-bottom:8px">Subject: Interview invite — Sr. Frontend Engineer at HireAI (Round 2)</div>
+          Hi Priya,<br/><br/>
+          Congrats on clearing Round 1! We'd love to move forward with a <strong>technical interview</strong> for the Senior Frontend Engineer role.<br/><br/>
+          <strong>Date:</strong> Thu 17 Apr, 11:00 AM – 12:00 PM IST<br/>
+          <strong>Format:</strong> Google Meet · Live coding (60 min)<br/>
+          <strong>Panel:</strong> Aditya Kumar (Lead), Neha Mathur<br/><br/>
+          Please confirm your preferred slot:
+          <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+            <span style="background:var(--blue);color:#fff;padding:5px 10px;border-radius:6px;font-size:10px;font-weight:500">Thu 17 · 11 AM ✓</span>
+            <span style="background:var(--surface);border:1px solid var(--border);padding:5px 10px;border-radius:6px;font-size:10px">Fri 18 · 3 PM</span>
+            <span style="background:var(--surface);border:1px solid var(--border);padding:5px 10px;border-radius:6px;font-size:10px">Mon 21 · 10 AM</span>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div style="font-size:11px;color:var(--ink-3);display:flex;flex-direction:column;gap:5px">
+          <div style="display:flex;justify-content:space-between"><span>Also notifying</span><span style="font-weight:500;color:var(--ink)">Aditya, Neha, Rohit</span></div>
+          <div style="display:flex;justify-content:space-between"><span>Auto-nudge if no reply</span><span style="font-weight:500;color:var(--ink)">24h + 48h</span></div>
+          <div style="display:flex;justify-content:space-between"><span>Reminder before interview</span><span style="font-weight:500;color:var(--ink)">1 day prior</span></div>
+          <div style="display:flex;justify-content:space-between"><span>Meet link</span><span style="font-weight:500;color:var(--blue)">Auto-generated</span></div>
+        </div>
+      </div>
+
+      <div id="confirm-banner" style="display:none" class="card card-sm fade-up">
+        <div style="text-align:center">
+          <div style="width:44px;height:44px;border-radius:50%;background:var(--green-lt);display:flex;align-items:center;justify-content:center;margin:0 auto 10px">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M4 10l4 4 8-8" stroke="#0DAF72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div style="font-size:14px;font-weight:600;color:#067A4F">Invite sent!</div>
+          <div style="font-size:12px;color:var(--ink-3);margin-top:4px">Agent will auto-confirm and block calendars once Priya responds.</div>
+          <div style="display:flex;gap:8px;margin-top:14px;justify-content:center">
+            <button class="btn btn-sm" onclick="switchView('hr-candidate')">View candidate →</button>
+            <button class="btn btn-sm" onclick="switchView('brief-view')">Preview brief →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════
+     VIEW 4: CANDIDATE VIEW
+════════════════════════════════════════════════════════════ -->
+<div id="candidate-view" class="view">
+<div class="cand-page">
+  <!-- Company + role card -->
+  <div class="hero-card">
+    <div class="hero-banner"></div>
+    <div class="hero-body">
+      <div class="hero-av">PK</div>
+      <div class="hero-name">Hi, Priya!</div>
+      <div class="hero-role">You've been invited to interview for Sr. Frontend Engineer at HireAI</div>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <span class="badge badge-blue">Round 2</span>
+        <span class="badge badge-green">Technical Interview</span>
+        <span class="badge badge-gray">60 min · Google Meet</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interview details -->
+  <div class="company-card">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+      <div class="company-logo">
+        <svg viewBox="0 0 16 16" fill="none" width="18" height="18"><path d="M8 2L13 5.5V11L8 14L3 11V5.5L8 2Z" fill="white" opacity=".9"/><circle cx="8" cy="8" r="2" fill="#1847ED"/></svg>
+      </div>
+      <div>
+        <div style="font-size:14px;font-weight:600;color:var(--ink)">HireAI Technologies</div>
+        <div style="font-size:12px;color:var(--ink-3)">Bengaluru, India · Hybrid</div>
+      </div>
+    </div>
+    <div class="info-grid">
+      <div class="info-cell"><div class="lbl">Role</div><div class="val">Sr. Frontend Engineer</div></div>
+      <div class="info-cell"><div class="lbl">Round</div><div class="val">2 of 4 · Technical</div></div>
+      <div class="info-cell"><div class="lbl">Format</div><div class="val">Live coding · Google Meet</div></div>
+      <div class="info-cell"><div class="lbl">Duration</div><div class="val">60 minutes</div></div>
+    </div>
+  </div>
+
+  <!-- Slot selector -->
+  <div id="slot-section">
+    <div style="font-size:15px;font-weight:600;color:var(--ink);margin-bottom:4px">Choose your preferred slot</div>
+    <div style="font-size:12px;color:var(--ink-3);margin-bottom:16px">All times in IST · Pick one and confirm</div>
+
+    <div class="slot-sel-card chosen" id="cs0" onclick="chooseCandSlot(0)">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div>
+          <div class="slot-sel-date">Thursday, 17 April 2026</div>
+          <div class="slot-sel-time">11:00 AM – 12:00 PM IST</div>
+          <div class="slot-sel-badge">Recommended by recruiter</div>
+        </div>
+        <div class="radio on" id="cr0"><div class="radio-dot"></div></div>
+      </div>
+    </div>
+    <div class="slot-sel-card" id="cs1" onclick="chooseCandSlot(1)">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div>
+          <div class="slot-sel-date">Friday, 18 April 2026</div>
+          <div class="slot-sel-time">3:00 PM – 4:00 PM IST</div>
+        </div>
+        <div class="radio" id="cr1"></div>
+      </div>
+    </div>
+    <div class="slot-sel-card" id="cs2" onclick="chooseCandSlot(2)">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div>
+          <div class="slot-sel-date">Monday, 21 April 2026</div>
+          <div class="slot-sel-time">10:00 AM – 11:00 AM IST</div>
+        </div>
+        <div class="radio" id="cr2"></div>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:8px;padding:12px" onclick="candConfirm()">Confirm my slot →</button>
+    <div style="font-size:11px;color:var(--ink-4);text-align:center;margin-top:8px">Need a different time? Reply to the invite email and we'll find something that works.</div>
+  </div>
+
+  <!-- Confirmation state (hidden until confirmed) -->
+  <div class="confirm-wrap" id="cand-confirm">
+    <div class="check-ring">
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none"><path d="M5 14l6 6 12-12" stroke="#0DAF72" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div style="font-size:18px;font-weight:700;color:#067A4F;letter-spacing:-.3px">You're confirmed!</div>
+    <div style="font-size:13px;color:var(--ink-3);margin-top:4px">Thursday, 17 April · 11:00 AM IST · Google Meet</div>
+    <div style="background:var(--surface-2);border-radius:var(--r12);padding:16px;margin:20px 0;text-align:left">
+      <div style="font-size:12px;font-weight:600;color:var(--ink);margin-bottom:8px">What to expect</div>
+      <div style="font-size:12px;color:var(--ink-2);line-height:1.7">60-minute live coding session. You'll be solving 1–2 frontend problems in React with an emphasis on component architecture and performance. Bring your preferred IDE setup. The panel will share their screen for problem statements.</div>
+    </div>
+    <div style="text-align:left;margin-bottom:16px">
+      <div style="font-size:12px;font-weight:600;color:var(--ink);margin-bottom:10px">Your panel</div>
+      <div style="display:flex;gap:10px">
+        <div style="display:flex;align-items:center;gap:8px"><div class="av av-sm av-blue">AK</div><div style="font-size:12px;color:var(--ink-2)">Aditya Kumar · Lead</div></div>
+        <div style="display:flex;align-items:center;gap:8px"><div class="av av-sm av-purple">NM</div><div style="font-size:12px;color:var(--ink-2)">Neha Mathur · Shadow</div></div>
+      </div>
+    </div>
+    <button class="btn btn-primary btn-sm" onclick="showNotif('Calendar invite sent to priya.kapoor@gmail.com')">Add to calendar</button>
+  </div>
+
+  <!-- Prep tips -->
+  <div style="margin-top:24px">
+    <div style="font-size:15px;font-weight:600;color:var(--ink);margin-bottom:14px">Prep tips from HireAI</div>
+    <div class="prep-item">
+      <div class="prep-icon" style="background:var(--blue-lt)">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="3" width="12" height="10" rx="2" stroke="#1847ED" stroke-width="1.5"/><path d="M5 7h6M5 10h4" stroke="#1847ED" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </div>
+      <div><div style="font-size:13px;font-weight:500;color:var(--ink)">Review React core concepts</div><div style="font-size:12px;color:var(--ink-3);margin-top:2px">Reconciliation, hooks, memoisation, render optimization patterns.</div></div>
+    </div>
+    <div class="prep-item">
+      <div class="prep-icon" style="background:var(--purple-lt)">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 2v12M2 8h12" stroke="#6C3FEE" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </div>
+      <div><div style="font-size:13px;font-weight:500;color:var(--ink)">Practice live coding</div><div style="font-size:12px;color:var(--ink-3);margin-top:2px">Think out loud, start with a naive solution and iterate.</div></div>
+    </div>
+    <div class="prep-item">
+      <div class="prep-icon" style="background:var(--green-lt)">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6" stroke="#0DAF72" stroke-width="1.5"/><path d="M5.5 8.5l2 2 3-3" stroke="#0DAF72" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div><div style="font-size:13px;font-weight:500;color:var(--ink)">Test your setup</div><div style="font-size:12px;color:var(--ink-3);margin-top:2px">Check your mic, camera, and internet connection 10 min before.</div></div>
+    </div>
+  </div>
+</div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════
+     VIEW 5: INTERVIEW BRIEF (Panel view)
+════════════════════════════════════════════════════════════ -->
+<div id="brief-view" class="view">
+<div class="page-wrap" style="max-width:860px">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px">
+    <button class="btn btn-ghost btn-sm" onclick="switchView('hr-candidate')">← Candidate</button>
+    <span style="color:var(--border-2)">|</span>
+    <span style="font-size:13px;color:var(--ink-3)">Interview brief · Priya Kapoor · Round 2</span>
+    <span style="margin-left:auto" class="badge badge-blue">Confidential · Panel only</span>
+  </div>
+
+  <div class="two-col">
+    <div class="col-stack">
+      <!-- Candidate summary -->
+      <div class="card card-sm">
+        <div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:14px">
+          <div class="av av-lg av-blue">PK</div>
+          <div>
+            <div style="font-size:15px;font-weight:700;color:var(--ink)">Priya Kapoor</div>
+            <div style="font-size:12px;color:var(--ink-3)">Sr. Frontend Engineer · 5 years exp</div>
+            <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+              <span class="chip">React</span><span class="chip">TypeScript</span><span class="chip">Next.js</span><span class="chip">GraphQL</span>
+            </div>
+          </div>
+        </div>
+        <div class="info-grid">
+          <div class="info-cell"><div class="lbl">Current company</div><div class="val">Flipkart · SDE-II</div></div>
+          <div class="info-cell"><div class="lbl">Round 1 score</div><div class="val" style="color:var(--green)">4.2 / 5.0</div></div>
+          <div class="info-cell"><div class="lbl">Interviewer note</div><div class="val">"Strong fundamentals"</div></div>
+          <div class="info-cell"><div class="lbl">Notice period</div><div class="val">30 days</div></div>
+        </div>
+      </div>
+
+      <!-- Question bank -->
+      <div class="card card-sm">
+        <div class="card-header"><div class="card-title">Suggested questions</div><span class="badge badge-purple" style="font-size:10px">AI generated</span></div>
+        <div class="q-item">
+          <div class="q-tag badge-blue badge">Core React</div>
+          <div class="q-text">Explain how React's reconciliation algorithm works. How does the virtual DOM diff avoid unnecessary re-renders?</div>
+        </div>
+        <div class="q-item">
+          <div class="q-tag badge-amber badge">Live coding</div>
+          <div class="q-text">Build a virtualized list component that efficiently renders 10,000 items without layout jank. Walk through your approach.</div>
+        </div>
+        <div class="q-item">
+          <div class="q-tag badge-purple badge">Architecture</div>
+          <div class="q-text">You're building a real-time dashboard with 50 live data streams. How would you design the state management and avoid waterfall renders?</div>
+        </div>
+        <div class="q-item">
+          <div class="q-tag badge-green badge">Debugging</div>
+          <div class="q-text">Given a React app with poor LCP scores, what's your systematic approach to diagnosing and fixing the performance bottleneck?</div>
+        </div>
+        <div class="q-item">
+          <div class="q-tag badge-gray badge">Behavioural</div>
+          <div class="q-text">Tell me about a technically complex frontend feature you owned end-to-end. What tradeoffs did you navigate?</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-stack">
+      <!-- Interview details -->
+      <div class="card card-sm">
+        <div class="card-header"><div class="card-title">Interview logistics</div></div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:var(--ink-3)">Date &amp; time</span><span style="font-weight:500;color:var(--ink)">Thu 17 Apr · 11:00 AM IST</span></div>
+          <div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:var(--ink-3)">Platform</span><span style="font-weight:500;color:var(--blue)">Google Meet (link in invite)</span></div>
+          <div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:var(--ink-3)">Duration</span><span style="font-weight:500;color:var(--ink)">60 minutes</span></div>
+          <div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:var(--ink-3)">Coding env</span><span style="font-weight:500;color:var(--ink)">Candidate's choice</span></div>
+        </div>
+        <div class="divider"></div>
+        <div style="font-size:11px;font-weight:600;color:var(--ink);margin-bottom:8px">Interview structure (60 min)</div>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <div style="display:flex;gap:10px;font-size:11px"><span style="width:32px;color:var(--ink-4)">0:00</span><span style="color:var(--ink-2)">Introductions + role context (5 min)</span></div>
+          <div style="display:flex;gap:10px;font-size:11px"><span style="width:32px;color:var(--ink-4)">0:05</span><span style="color:var(--ink-2)">Core React concepts Q&amp;A (15 min)</span></div>
+          <div style="display:flex;gap:10px;font-size:11px"><span style="width:32px;color:var(--ink-4)">0:20</span><span style="color:var(--ink-2)">Live coding problem (25 min)</span></div>
+          <div style="display:flex;gap:10px;font-size:11px"><span style="width:32px;color:var(--ink-4)">0:45</span><span style="color:var(--ink-2)">Architecture discussion (10 min)</span></div>
+          <div style="display:flex;gap:10px;font-size:11px"><span style="width:32px;color:var(--ink-4)">0:55</span><span style="color:var(--ink-2)">Candidate Q&amp;A (5 min)</span></div>
+        </div>
+      </div>
+
+      <!-- Scorecard -->
+      <div class="card card-sm">
+        <div class="card-header"><div class="card-title">Evaluation scorecard</div><span class="badge badge-gray" style="font-size:10px">Fill after interview</span></div>
+        <div id="brief-scorecard">
+          <div class="score-row"><div class="score-label">Problem solving &amp; approach</div><div class="score-dots" id="bs1"></div></div>
+          <div class="score-row"><div class="score-label">React &amp; JS depth</div><div class="score-dots" id="bs2"></div></div>
+          <div class="score-row"><div class="score-label">Code quality &amp; patterns</div><div class="score-dots" id="bs3"></div></div>
+          <div class="score-row"><div class="score-label">Communication</div><div class="score-dots" id="bs4"></div></div>
+          <div class="score-row"><div class="score-label">Culture &amp; values fit</div><div class="score-dots" id="bs5"></div></div>
+        </div>
+        <div class="divider"></div>
+        <div style="font-size:11px;font-weight:500;color:var(--ink);margin-bottom:6px">Overall recommendation</div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-sm" id="rec-yes" onclick="setRec('yes')" style="flex:1;justify-content:center">Strong yes</button>
+          <button class="btn btn-sm" id="rec-maybe" onclick="setRec('maybe')" style="flex:1;justify-content:center">Maybe</button>
+          <button class="btn btn-sm" id="rec-no" onclick="setRec('no')" style="flex:1;justify-content:center">No</button>
+        </div>
+        <textarea placeholder="Add notes for the hiring team…" style="width:100%;margin-top:10px;padding:10px;border-radius:var(--r8);border:1px solid var(--border);background:var(--surface-2);font-size:12px;font-family:var(--font);resize:vertical;min-height:72px;color:var(--ink);outline:none" onfocus="this.style.borderColor='var(--blue)'" onblur="this.style.borderColor='var(--border)'"></textarea>
+        <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:10px" onclick="showNotif('Scorecard submitted!')">Submit scorecard</button>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     SCRIPTS
+════════════════════════════════════════════════════════════ -->
+<script>
+/* ── View switching ── */
+function switchView(id){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.view-tab').forEach(t=>t.classList.remove('active'));
+  const vMap={'hr-dashboard':0,'hr-candidate':1,'hr-schedule':2,'candidate-view':3,'brief-view':4};
+  document.getElementById(id).classList.add('active');
+  document.querySelectorAll('.view-tab')[vMap[id]].classList.add('active');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ── Notification toast ── */
+let notifTimer;
+function showNotif(msg){
+  clearTimeout(notifTimer);
+  const n=document.getElementById('notif');
+  document.getElementById('notif-msg').textContent=msg;
+  n.classList.add('show');
+  notifTimer=setTimeout(()=>n.classList.remove('show'),3000);
+}
+
+/* ── AI Chat ── */
+const aiReplies=[
+  "Got it! I'll reschedule and offer Priya 2 new slots within the next business day.",
+  "Panel load looks balanced. Aditya is at 2/4 interviews this week — within limits.",
+  "Brief auto-generated and ready. I'll send it to panelists 1 day before the interview.",
+  "Reminder queued for Thu 16 Apr at 10 AM. Will reach Priya, Aditya, and Neha.",
+  "Noted! I've flagged this for the hiring manager and extended the slot deadline by 24h.",
+];
+let aiIdx=0;
+function sendChat(){
+  const inp=document.getElementById('chat-in');
+  const v=inp.value.trim();
+  if(!v)return;
+  const msgs=document.getElementById('chat-msgs');
+  const um=document.createElement('div');um.className='msg msg-user';um.textContent=v;
+  msgs.appendChild(um);inp.value='';
+  setTimeout(()=>{
+    const am=document.createElement('div');am.className='msg msg-ai fade-up';
+    am.textContent=aiReplies[aiIdx%aiReplies.length];aiIdx++;
+    msgs.appendChild(am);msgs.scrollTop=msgs.scrollHeight;
+  },600);
+  msgs.scrollTop=msgs.scrollHeight;
+}
+
+/* ── HR slot picker ── */
+let schedSel=0;
+function selectSched(i){
+  [0,1,2].forEach(j=>{
+    document.getElementById('s'+j).classList.toggle('sel',j===i);
+    const r=document.getElementById('r'+j);
+    r.classList.toggle('on',j===i);
+    r.innerHTML=j===i?'<div class="radio-dot"></div>':'';
+  });
+  schedSel=i;
+}
+function confirmSched(){
+  const banner=document.getElementById('confirm-banner');
+  banner.style.display='block';
+  showNotif('Invite sent to Priya Kapoor!');
+}
+
+/* ── Candidate slot picker ── */
+let candSel=0;
+function chooseCandSlot(i){
+  [0,1,2].forEach(j=>{
+    document.getElementById('cs'+j).classList.toggle('chosen',j===i);
+    const r=document.getElementById('cr'+j);
+    r.classList.toggle('on',j===i);
+    r.innerHTML=j===i?'<div class="radio-dot"></div>':'';
+  });
+  candSel=i;
+}
+function candConfirm(){
+  document.getElementById('slot-section').style.display='none';
+  document.getElementById('cand-confirm').classList.add('show');
+  showNotif('Slot confirmed! Calendars being blocked…');
+}
+
+/* ── Score dots ── */
+function makeScoreDots(containerId,filled){
+  const c=document.getElementById(containerId);
+  if(!c)return;
+  c.innerHTML='';
+  for(let i=1;i<=5;i++){
+    const d=document.createElement('div');
+    d.className='score-dot'+(i<=filled?' filled':'');
+    d.onclick=(function(ci,idx){return function(){updateScore(ci,idx)};})(containerId,i);
+    c.appendChild(d);
+  }
+}
+function updateScore(containerId,val){
+  const c=document.getElementById(containerId);
+  if(!c)return;
+  c.querySelectorAll('.score-dot').forEach((d,i)=>d.classList.toggle('filled',i<val));
+  showNotif('Score updated!');
+}
+/* Init scorecards */
+makeScoreDots('sc1',4);makeScoreDots('sc2',4);makeScoreDots('sc3',5);makeScoreDots('sc4',3);
+['bs1','bs2','bs3','bs4','bs5'].forEach(id=>makeScoreDots(id,0));
+
+/* ── Brief recommendation ── */
+function setRec(val){
+  ['yes','maybe','no'].forEach(k=>{
+    const b=document.getElementById('rec-'+k);
+    b.classList.remove('btn-primary');
+    b.style.background='';b.style.color='';b.style.borderColor='';
+  });
+  const b=document.getElementById('rec-'+val);
+  if(val==='yes'){b.style.background='var(--green)';b.style.color='#fff';b.style.borderColor='var(--green)';}
+  else if(val==='maybe'){b.style.background='var(--amber)';b.style.color='#fff';b.style.borderColor='var(--amber)';}
+  else{b.style.background='var(--red)';b.style.color='#fff';b.style.borderColor='var(--red)';}
+  showNotif('Recommendation: '+val.charAt(0).toUpperCase()+val.slice(1)+' — saved');
+}
+</script>
+</body>
+</html>
